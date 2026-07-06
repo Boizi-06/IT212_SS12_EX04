@@ -1,0 +1,107 @@
+====================================================================
+FILE 01: PROMPT SINH TEST CASE, MOCK DATA & UNIT TEST
+====================================================================
+
+--------------------------------------------------------------------
+[BỐI CẢNH - ĐÍNH KÈM TRƯỚC PROMPT]
+--------------------------------------------------------------------
+Đính kèm cho AI (Antigravity) toàn bộ source code API "Đăng ký mở tài
+khoản cơ bản" đã sinh ở Bài tập 03, gồm:
+- AccountRegistrationRequest.java (DTO request + validation)
+- Account.java (Entity)
+- AccountRepository.java
+- AccountService.java / AccountServiceImpl.java
+- AccountController.java
+- ValidCitizenId.java / CitizenIdValidator.java (custom validator)
+- GlobalExceptionHandler.java
+
+Quy tắc validate hiện có trên request:
+- fullName   : @NotBlank, tối đa 150 ký tự
+- phone      : @NotBlank, đúng định dạng SĐT di động VN (đầu số 03/05/07/08/09 + 8 số)
+- email      : @NotBlank, @Email
+- citizenId  : @NotBlank, custom @ValidCitizenId (đúng 12 chữ số)
+- Ràng buộc nghiệp vụ: citizenId/phone/email không được trùng (409 CONFLICT)
+
+--------------------------------------------------------------------
+[PROMPT 1 - SINH TEST CASE]
+--------------------------------------------------------------------
+Bạn hãy đóng vai một QA Engineer có kinh nghiệm kiểm thử API cho hệ
+thống ngân hàng. Dựa trên source code API đăng ký mở tài khoản ở
+trên, hãy phân tích 4 trường input: fullName, email, phone, citizenId
+và sinh ra một bảng Test Case đầy đủ với các cột:
+
+STT | Test Case ID | Loại (Positive/Negative/Boundary) | Trường kiểm
+thử | Mô tả kịch bản | Dữ liệu đầu vào (input) | Kết quả mong đợi |
+HTTP Status Code mong đợi
+
+Yêu cầu bao phủ:
+1. Positive Test Case: tất cả các trường đều hợp lệ, dữ liệu đúng
+   chuẩn Việt Nam (tên có dấu, SĐT đúng đầu số, email đúng định dạng,
+   CCCD đủ 12 số).
+2. Negative Test Case:
+   - Để trống từng trường (null/empty/blank) - 4 trường hợp
+   - Sai định dạng: email thiếu @, phone sai đầu số, phone thiếu/dư
+     chữ số, citizenId chứa chữ cái, citizenId thiếu/dư số
+   - Trùng lặp dữ liệu: trùng citizenId, trùng phone, trùng email
+     (đã tồn tại trong hệ thống) -> kỳ vọng HTTP 409
+3. Boundary Test Case: chuỗi quá ngắn (1 ký tự), chuỗi đúng giới hạn
+   tối đa (150 ký tự cho fullName), chuỗi vượt giới hạn (151 ký tự),
+   citizenId 11 số và 13 số (biên trên/dưới của 12 số).
+
+Xuất kết quả dưới dạng bảng Markdown (hoặc mô tả rõ để chuyển sang
+Excel), đủ chi tiết để một QA khác có thể dựa vào đó viết test script
+mà không cần hỏi lại.
+
+--------------------------------------------------------------------
+[PROMPT 2 - SINH MOCK DATA]
+--------------------------------------------------------------------
+Hãy sinh cho tôi 50 dòng dữ liệu khách hàng giả lập (mock data) dưới
+định dạng CSV với các cột: fullName, phone, email, citizenId.
+
+Yêu cầu:
+- fullName: họ tên người Việt Nam thực tế, có dấu tiếng Việt, đa
+  dạng vùng miền (Nguyễn, Trần, Lê, Phạm, Hoàng, Đỗ, Vũ...).
+- phone: đúng định dạng số điện thoại di động Việt Nam, bắt đầu bằng
+  một trong các đầu số 03/05/07/08/09, tổng cộng 10 chữ số, không
+  trùng nhau giữa các dòng.
+- email: định dạng email hợp lệ, được suy ra hợp lý từ fullName
+  (viết không dấu), không trùng nhau.
+- citizenId: đúng 12 chữ số, không trùng nhau, không bắt đầu bằng số 0
+  ở vị trí đầu (theo cấu trúc thật của CCCD Việt Nam: 3 số đầu là mã
+  tỉnh, 1 số tiếp theo là mã giới tính/thế kỷ sinh, các số còn lại
+  ngẫu nhiên).
+- Toàn bộ 50 dòng phải là dữ liệu HỢP LỆ (dùng để test luồng positive/
+  load test), không chứa dữ liệu lỗi.
+- Dòng đầu tiên là header: fullName,phone,email,citizenId
+
+--------------------------------------------------------------------
+[PROMPT 3 - SINH UNIT TEST]
+--------------------------------------------------------------------
+Dựa trên source code AccountController và AccountServiceImpl ở Bài
+tập 03, cùng bảng Test Case vừa sinh ở Prompt 1, hãy viết mã nguồn
+JUnit 5 (kết hợp Mockito và Spring MockMvc) để kiểm thử luồng đăng ký
+tài khoản, bao gồm:
+
+1. Unit Test tầng Service (AccountServiceImplTest):
+   - Mock AccountRepository bằng Mockito.
+   - Test case đăng ký thành công -> status PENDING, accountNumber
+     đúng định dạng.
+   - Test case trùng citizenId/phone/email -> ném
+     DuplicateResourceException.
+   - Test case sinh accountNumber phải retry nếu số đầu tiên bị trùng
+     (mock existsByAccountNumber trả về true lần đầu, false lần sau).
+
+2. Integration/Web layer Test tầng Controller (AccountControllerTest):
+   - Dùng @WebMvcTest + MockMvc, mock AccountService.
+   - Test request hợp lệ -> HTTP 201, body đúng cấu trúc JSON.
+   - Test các trường hợp validate lỗi (để trống, sai định dạng) ->
+     HTTP 400, body chứa danh sách lỗi chi tiết.
+   - Test trường hợp trùng dữ liệu -> HTTP 409.
+   - Bao phủ ít nhất các Test Case Negative và Boundary quan trọng đã
+     liệt kê ở Prompt 1 (dùng @ParameterizedTest/@ValueSource hoặc
+     @CsvSource nếu phù hợp để giảm lặp code).
+
+Yêu cầu code: có JavaDoc/comment giải thích rõ mục đích từng test,
+đặt tên method test theo convention
+methodName_condition_expectedResult, sử dụng AssertJ cho assertion.
+====================================================================
